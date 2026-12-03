@@ -18,7 +18,7 @@ Bucket 2: Empty\
 Bucket 3: (10, Library) -> (17, Tutoring) -> (24, Computer Lab)\
 Bucket 4: (11, Cafeteria)\
 Bucket 5: Empty\
-Bucket 6: Empty\
+Bucket 6: Empty
 
 Predicted Table After Updating Key 17 to Math Center:\
 Bucket 0: Empty\
@@ -27,7 +27,7 @@ Bucket 2: Empty\
 Bucket 3: (10, Library) -> (17, Math Center) -> (24, Computer Lab)\
 Bucket 4: (11, Cafeteria)\
 Bucket 5: Empty\
-Bucket 6: Empty\
+Bucket 6: Empty
 
 Predicted Table After Deleting Key 17:\
 Bucket 0: Empty\
@@ -36,4 +36,4 @@ Bucket 2: Empty\
 Bucket 3: (10, Library) -> (24, Computer Lab)\
 Bucket 4: (11, Cafeteria)\
 Bucket 5: Empty\
-Bucket 6: Empty\
+Bucket 6: Empty
