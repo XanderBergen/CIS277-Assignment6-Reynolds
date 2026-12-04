@@ -1,83 +1,145 @@
 #include "RoomDictionary.h"
-#include <iostream>
 #include <cstdlib>
+#include <iostream>
+#include <optional>
+#include <string>
 
-// Unlike assert, these checks remain active in release builds.
-void check(bool condition, const char* description)
+// Report observed values as well as whether they match the prediction.
+int passed = 0;
+int total = 0;
+
+std::string boolean(bool value)
 {
-    if (!condition)
-    {
-        std::cerr << "FAIL: " << description << '\n';
-        std::exit(EXIT_FAILURE);
-    }
-    std::cout << "PASS: " << description << '\n';
+    return value ? "true" : "false";
+}
+
+std::string found(const std::optional<std::string>& value)
+{
+    return value ? "\"" + *value + "\"" : "No value";
+}
+
+std::string sizeOf(const RoomDictionary& d)
+{
+    return ", size " + std::to_string(d.size());
+}
+
+std::string capacityOf(const RoomDictionary& d)
+{
+    return ", buckets " + std::to_string(d.bucketCount());
+}
+
+void check(const std::string& input, const std::string& expected,
+    const std::string& actual)
+{
+    ++total;
+    const bool matches = expected == actual;
+    if (matches)
+        ++passed;
+
+    std::cout << "Input:    " << input << '\n'
+        << "Expected: " << expected << '\n'
+        << "Actual:   " << actual << '\n'
+        << "Status:   " << (matches ? "PASS" : "FAIL") << "\n\n";
 }
 
 void testClassroomSequence()
 {
+    std::cout << "=== Classroom Sequence ===\n\n";
     RoomDictionary d;
-    check(d.size() == 0 && d.bucketCount() == 7, "Default empty directory");
-    check(d.put(10, "Library") && d.size() == 1, "Insert 10");
-    check(d.put(17, "Tutoring") && d.size() == 2, "Insert 17");
-    check(d.put(11, "Cafeteria") && d.size() == 3, "Insert 11");
-    check(d.put(24, "Computer Lab") && d.size() == 4, "Insert 24");
-    check(d.find(17) == "Tutoring" && d.size() == 4, "Find 17");
-    check(!d.find(31).has_value() && d.size() == 4, "Missing colliding key 31");
-    check(!d.put(17, "Math Center") && d.find(17) == "Math Center"
-        && d.size() == 4, "Update 17 without increasing size");
-    check(d.erase(17) && !d.find(17).has_value() && d.size() == 3, "Erase 17");
-    check(d.find(10) == "Library" && d.find(24) == "Computer Lab"
-        && d.find(11) == "Cafeteria" && d.size() == 3, "Other entries survive");
-    check(!d.erase(17) && d.size() == 3, "Erase missing 17 again");
-    check(d.put(17, "Advising") && d.find(17) == "Advising"
-        && d.size() == 4 && d.bucketCount() == 7, "Reinsert 17");
+    check("Create default dictionary", "size 0, buckets 7",
+        "size " + std::to_string(d.size()) + capacityOf(d));
+
+    bool result = d.put(10, "Library");
+    check("Insert (10, Library)", "true, size 1", boolean(result) + sizeOf(d));
+    result = d.put(17, "Tutoring");
+    check("Insert (17, Tutoring)", "true, size 2", boolean(result) + sizeOf(d));
+    result = d.put(11, "Cafeteria");
+    check("Insert (11, Cafeteria)", "true, size 3", boolean(result) + sizeOf(d));
+    result = d.put(24, "Computer Lab");
+    check("Insert (24, Computer Lab)", "true, size 4", boolean(result) + sizeOf(d));
+
+    check("Find 17", "\"Tutoring\", size 4", found(d.find(17)) + sizeOf(d));
+    check("Find 31", "No value, size 4", found(d.find(31)) + sizeOf(d));
+
+    result = d.put(17, "Math Center");
+    check("Put (17, Math Center)", "false, \"Math Center\", size 4",
+        boolean(result) + ", " + found(d.find(17)) + sizeOf(d));
+    result = d.erase(17);
+    check("Erase 17", "true, No value, size 3",
+        boolean(result) + ", " + found(d.find(17)) + sizeOf(d));
+    check("Find 10, 24, and 11", "\"Library\", \"Computer Lab\", \"Cafeteria\", size 3",
+        found(d.find(10)) + ", " + found(d.find(24)) + ", " +
+        found(d.find(11)) + sizeOf(d));
+    result = d.erase(17);
+    check("Erase 17 again", "false, size 3", boolean(result) + sizeOf(d));
+    result = d.put(17, "Advising");
+    check("Put (17, Advising)", "true, \"Advising\", size 4, buckets 7",
+        boolean(result) + ", " + found(d.find(17)) + sizeOf(d) + capacityOf(d));
 }
 
 void testEmptyDirectory()
 {
+    std::cout << "=== Empty Directory ===\n\n";
     RoomDictionary d;
-    check(d.size() == 0, "New directory is empty");
-    check(!d.find(99).has_value() && d.size() == 0, "Empty lookup");
-    check(!d.erase(99) && d.size() == 0, "Empty deletion");
+    check("Create empty dictionary", "size 0", "size " + std::to_string(d.size()));
+    check("Find 99 in empty dictionary", "No value, size 0", found(d.find(99)) + sizeOf(d));
+    const bool result = d.erase(99);
+    check("Erase 99 in empty dictionary", "false, size 0", boolean(result) + sizeOf(d));
 }
 
 void testThreeBuckets()
 {
+    std::cout << "=== Three Buckets ===\n\n";
     RoomDictionary d(3);
-    check(d.bucketCount() == 3, "Custom capacity 3");
-    check(d.put(2, "Office") && d.put(5, "Lab") && d.put(8, "Gym")
-        && d.size() == 3, "Three colliding keys");
-    check(d.erase(5) && !d.find(5).has_value() && d.size() == 2,
-        "Delete middle key 5");
-    check(d.find(2) == "Office" && d.find(8) == "Gym"
-        && d.bucketCount() == 3, "Neighbors survive; capacity stays fixed");
+    check("Create dictionary with 3 buckets", "buckets 3",
+        "buckets " + std::to_string(d.bucketCount()));
+    const bool a = d.put(2, "Office");
+    const bool b = d.put(5, "Lab");
+    const bool c = d.put(8, "Gym");
+    check("Insert (2, Office), (5, Lab), (8, Gym)", "true, true, true, size 3",
+        boolean(a) + ", " + boolean(b) + ", " + boolean(c) + sizeOf(d));
+    const bool result = d.erase(5);
+    check("Erase 5", "true, No value, size 2",
+        boolean(result) + ", " + found(d.find(5)) + sizeOf(d));
+    check("Find 2 and 8", "\"Office\", \"Gym\", buckets 3",
+        found(d.find(2)) + ", " + found(d.find(8)) + capacityOf(d));
 }
 
 void testZeroAndEmptyValue()
 {
+    std::cout << "=== Key Zero and Empty String ===\n\n";
     RoomDictionary d;
-    check(d.put(0, "Entrance") && d.find(0) == "Entrance", "Key zero");
-    check(d.put(7, "") && d.size() == 2, "Insert empty string");
-    const auto value = d.find(7);
-    check(value.has_value() && value->empty() && !d.find(14).has_value(),
-        "Empty value differs from missing key");
+    bool result = d.put(0, "Entrance");
+    check("Insert (0, Entrance)", "true, \"Entrance\"",
+        boolean(result) + ", " + found(d.find(0)));
+    result = d.put(7, "");
+    check("Insert (7, empty string)", "true, size 2", boolean(result) + sizeOf(d));
+    check("Find 7 and 14", "\"\", No value", found(d.find(7)) + ", " + found(d.find(14)));
 }
 
 void testSingleBucketAndIndependentObjects()
 {
     // Prediction: all keys collide; updating one object leaves the other
     // unchanged. Deleting key 4 leaves key 9 in the first object.
+    std::cout << "=== Single Bucket and Independent Objects ===\n\n";
     RoomDictionary first(1);
     RoomDictionary second(1);
-    check(first.put(4, "Art") && first.put(9, "Music")
-        && second.put(4, "Science"), "Single-bucket insertions");
-    check(!first.put(4, "Drama") && first.find(4) == "Drama"
-        && second.find(4) == "Science" && first.size() == 2
-        && second.size() == 1, "Independent objects and repeated key");
-    check(first.erase(4) && first.find(9) == "Music"
-        && !first.find(4).has_value() && second.find(4) == "Science"
-        && first.size() == 1 && second.size() == 1
-        && first.bucketCount() == 1, "Single-bucket deletion preserves neighbor");
+    const bool a = first.put(4, "Art");
+    const bool b = first.put(9, "Music");
+    const bool c = second.put(4, "Science");
+    check("Insert (4, Art), (9, Music) in first; (4, Science) in second",
+        "true, true, true", boolean(a) + ", " + boolean(b) + ", " + boolean(c));
+    bool result = first.put(4, "Drama");
+    check("Update key 4 to Drama in first dictionary",
+        "false, first: \"Drama\", size 2; second: \"Science\", size 1",
+        boolean(result) + ", first: " + found(first.find(4)) + sizeOf(first) +
+        "; second: " + found(second.find(4)) + sizeOf(second));
+    result = first.erase(4);
+    check("Erase key 4 from first dictionary",
+        "true, first key 4: No value, key 9: \"Music\", size 1, buckets 1; second key 4: \"Science\", size 1",
+        boolean(result) + ", first key 4: " + found(first.find(4)) +
+        ", key 9: " + found(first.find(9)) + sizeOf(first) + capacityOf(first) +
+        "; second key 4: " + found(second.find(4)) + sizeOf(second));
 }
 
 int main()
@@ -87,6 +149,6 @@ int main()
     testThreeBuckets();
     testZeroAndEmptyValue();
     testSingleBucketAndIndependentObjects();
-    std::cout << "All student tests passed.\n";
-    return EXIT_SUCCESS;
+    std::cout << passed << '/' << total << " student checks passed.\n";
+    return passed == total ? EXIT_SUCCESS : EXIT_FAILURE;
 }
